@@ -66,7 +66,9 @@ public sealed class MainForm : XtraForm
     private readonly CheckEdit _chkAiVip;
     private readonly LabelControl _lblAiOnerilenTip;
     private readonly LabelControl _lblAiGuven;
+    private readonly ProgressBarControl _prgAiGuven;
     private readonly MemoEdit _txtAiAciklama;
+    private readonly ComboBoxEdit _cmbTema;
 
     private List<Musteri> _musteriCache = [];
     private List<Oda> _odaCache = [];
@@ -119,6 +121,25 @@ public sealed class MainForm : XtraForm
         _lblOzetKartRezervasyon = CreateKpiCard(topDashboard, "REZERVASYON", "0", 745, Color.FromArgb(56, 189, 248));
         _lblOzetKartGelir = CreateKpiCard(topDashboard, "TOPLAM TAHSİLAT", "0 ₺", 950, Color.FromArgb(167, 139, 250));
 
+        // DevExpress Canlı Tema (Skin) Seçici
+        LabelControl lblTema = new() { Text = "Tema:", Location = new Point(20, 71), AutoSizeMode = LabelAutoSizeMode.None, Size = new Size(46, 20) };
+        lblTema.Appearance.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        lblTema.Appearance.ForeColor = Color.FromArgb(203, 213, 225);
+        topDashboard.Controls.Add(lblTema);
+
+        _cmbTema = new ComboBoxEdit { Location = new Point(66, 68), Size = new Size(190, 22) };
+        _cmbTema.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+        _cmbTema.Properties.Items.AddRange(["Office 2019 Colorful", "WXI", "Office 2019 Dark Gray", "The Bezier"]);
+        _cmbTema.SelectedIndex = 0;
+        _cmbTema.SelectedIndexChanged += (_, _) =>
+        {
+            string secili = _cmbTema.Text;
+            UserLookAndFeel.Default.SetSkinStyle(secili);
+            if (_lblDurumCubugu != null)
+                _lblDurumCubugu.Text = $"  DevExpress teması güncellendi: {secili}";
+        };
+        topDashboard.Controls.Add(_cmbTema);
+
         // 2. Alt Durum Çubuğu
         _lblDurumCubugu = new LabelControl
         {
@@ -151,6 +172,7 @@ public sealed class MainForm : XtraForm
         _viewOdalar = new GridView(_gridOdalar);
         _gridOdalar.MainView = _viewOdalar;
         ConfigureReadOnlyGridView(_viewOdalar);
+        _viewOdalar.RowCellStyle += ViewOdalar_RowCellStyle;
         _viewOdalar.FocusedRowChanged += (_, _) => SeciliOdayiFormaYukle();
         tabOdalar.Controls.Add(_gridOdalar);
 
@@ -218,6 +240,14 @@ public sealed class MainForm : XtraForm
         btnOdaTemizle.Click += (_, _) => OdaFormTemizle();
         grpOdaForm.Controls.Add(btnOdaTemizle);
 
+        SimpleButton btnOdaExcel = CreateDxButton("📊 Odaları Excel (.xlsx)", 16, 444, 158, 36, Color.FromArgb(21, 128, 61));
+        btnOdaExcel.Click += (_, _) => GridDisaAktar(_gridOdalar, "OdalarListesi", "xlsx");
+        grpOdaForm.Controls.Add(btnOdaExcel);
+
+        SimpleButton btnOdaPdf = CreateDxButton("📑 Odaları PDF (.pdf)", 187, 444, 158, 36, Color.FromArgb(185, 28, 28));
+        btnOdaPdf.Click += (_, _) => GridDisaAktar(_gridOdalar, "OdalarListesi", "pdf");
+        grpOdaForm.Controls.Add(btnOdaPdf);
+
         // === SEKME 2: MÜŞTERİLER ===
         XtraTabPage tabMusteriler = new() { Text = "👥 Müşteriler" };
         _tabControl.TabPages.Add(tabMusteriler);
@@ -280,21 +310,30 @@ public sealed class MainForm : XtraForm
         _viewRezervasyonlar = new GridView(_gridRezervasyonlar);
         _gridRezervasyonlar.MainView = _viewRezervasyonlar;
         ConfigureReadOnlyGridView(_viewRezervasyonlar);
+        _viewRezervasyonlar.RowCellStyle += ViewRezervasyonlar_RowCellStyle;
         tabRezervasyon.Controls.Add(_gridRezervasyonlar);
 
-        SimpleButton btnCheckIn = CreateDxButton("✔ Check-In Yap", 14, 512, 165, 38, Color.FromArgb(16, 185, 129));
+        SimpleButton btnCheckIn = CreateDxButton("✔ Check-In", 14, 512, 126, 38, Color.FromArgb(16, 185, 129));
         btnCheckIn.Click += (_, _) => HandleCheckIn();
         tabRezervasyon.Controls.Add(btnCheckIn);
 
-        SimpleButton btnCheckOut = CreateDxButton("🚪 Check-Out Yap", 188, 512, 165, 38, Color.FromArgb(245, 158, 11));
+        SimpleButton btnCheckOut = CreateDxButton("🚪 Check-Out", 148, 512, 126, 38, Color.FromArgb(245, 158, 11));
         btnCheckOut.Click += (_, _) => HandleCheckOut();
         tabRezervasyon.Controls.Add(btnCheckOut);
 
-        SimpleButton btnIptal = CreateDxButton("✖ İptal Et", 362, 512, 140, 38, Color.FromArgb(220, 38, 38));
+        SimpleButton btnIptal = CreateDxButton("✖ İptal", 282, 512, 102, 38, Color.FromArgb(220, 38, 38));
         btnIptal.Click += (_, _) => HandleRezervasyonIptal();
         tabRezervasyon.Controls.Add(btnIptal);
 
-        SimpleButton btnRaporExport = CreateDxButton("📄 Raporu .TXT Aktar", 512, 512, 242, 38, Color.FromArgb(14, 116, 144));
+        SimpleButton btnRezExcel = CreateDxButton("📊 Excel", 392, 512, 112, 38, Color.FromArgb(21, 128, 61));
+        btnRezExcel.Click += (_, _) => GridDisaAktar(_gridRezervasyonlar, "Rezervasyonlar", "xlsx");
+        tabRezervasyon.Controls.Add(btnRezExcel);
+
+        SimpleButton btnRezPdf = CreateDxButton("📑 PDF", 512, 512, 108, 38, Color.FromArgb(185, 28, 28));
+        btnRezPdf.Click += (_, _) => GridDisaAktar(_gridRezervasyonlar, "Rezervasyonlar", "pdf");
+        tabRezervasyon.Controls.Add(btnRezPdf);
+
+        SimpleButton btnRaporExport = CreateDxButton("📄 Özet .TXT", 628, 512, 126, 38, Color.FromArgb(14, 116, 144));
         btnRaporExport.Click += (_, _) => HandleRaporAktar();
         tabRezervasyon.Controls.Add(btnRaporExport);
 
@@ -401,10 +440,17 @@ public sealed class MainForm : XtraForm
         _lblAiGuven.Appearance.ForeColor = Color.FromArgb(37, 99, 235);
         grpAiOutput.Controls.Add(_lblAiGuven);
 
-        AddFieldLabel(grpAiOutput, "Müsait Oda Eşleştirmesi ve Fiyat Önerisi:", 24, 140);
+        _prgAiGuven = new ProgressBarControl { Location = new Point(24, 118), Size = new Size(604, 22) };
+        _prgAiGuven.Properties.Minimum = 0;
+        _prgAiGuven.Properties.Maximum = 100;
+        _prgAiGuven.Properties.ShowTitle = true;
+        _prgAiGuven.Properties.PercentView = true;
+        grpAiOutput.Controls.Add(_prgAiGuven);
+
+        AddFieldLabel(grpAiOutput, "Müsait Oda Eşleştirmesi ve Fiyat Önerisi:", 24, 152);
         _txtAiAciklama = new MemoEdit
         {
-            Location = new Point(24, 166),
+            Location = new Point(24, 176),
             Size = new Size(604, 160),
             ReadOnly = true
         };
@@ -475,9 +521,85 @@ public sealed class MainForm : XtraForm
     {
         view.OptionsBehavior.Editable = false;
         view.OptionsView.ShowGroupPanel = false;
+        view.OptionsView.ShowAutoFilterRow = true;
         view.OptionsView.EnableAppearanceEvenRow = true;
+        view.OptionsFind.AlwaysVisible = true;
+        view.OptionsFind.FindNullPrompt = "Tabloda hızlı arama yapın...";
         view.Appearance.HeaderPanel.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
         view.Appearance.Row.Font = new Font("Segoe UI", 9.2f);
+    }
+
+    private static void ViewOdalar_RowCellStyle(object? sender, RowCellStyleEventArgs e)
+    {
+        if (e.Column.FieldName != "Durum") return;
+        string? val = e.CellValue?.ToString();
+        if (val == nameof(OdaDurumu.Musait))
+        {
+            e.Appearance.BackColor = Color.FromArgb(220, 252, 231);
+            e.Appearance.ForeColor = Color.FromArgb(22, 101, 52);
+            e.Appearance.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+        }
+        else if (val == nameof(OdaDurumu.Dolu))
+        {
+            e.Appearance.BackColor = Color.FromArgb(254, 243, 199);
+            e.Appearance.ForeColor = Color.FromArgb(146, 64, 14);
+            e.Appearance.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+        }
+        else if (val is nameof(OdaDurumu.Temizlikte) or nameof(OdaDurumu.Bakimda))
+        {
+            e.Appearance.BackColor = Color.FromArgb(254, 226, 226);
+            e.Appearance.ForeColor = Color.FromArgb(153, 27, 27);
+            e.Appearance.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+        }
+    }
+
+    private static void ViewRezervasyonlar_RowCellStyle(object? sender, RowCellStyleEventArgs e)
+    {
+        if (e.Column.FieldName != "Durum") return;
+        string? val = e.CellValue?.ToString();
+        if (val == nameof(RezervasyonDurumu.GirisYapildi))
+        {
+            e.Appearance.BackColor = Color.FromArgb(220, 252, 231);
+            e.Appearance.ForeColor = Color.FromArgb(22, 101, 52);
+            e.Appearance.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+        }
+        else if (val == nameof(RezervasyonDurumu.Onaylandi))
+        {
+            e.Appearance.BackColor = Color.FromArgb(219, 234, 254);
+            e.Appearance.ForeColor = Color.FromArgb(30, 64, 175);
+            e.Appearance.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+        }
+        else if (val == nameof(RezervasyonDurumu.IptalEdildi))
+        {
+            e.Appearance.BackColor = Color.FromArgb(254, 226, 226);
+            e.Appearance.ForeColor = Color.FromArgb(153, 27, 27);
+            e.Appearance.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+        }
+    }
+
+    private void GridDisaAktar(GridControl grid, string varsayilanAd, string format)
+    {
+        using SaveFileDialog sfd = new()
+        {
+            Filter = format == "xlsx" ? "Excel Dosyası (*.xlsx)|*.xlsx" : "PDF Dosyası (*.pdf)|*.pdf",
+            FileName = $"{varsayilanAd}_{DateTime.Now:yyyyMMdd}.{format}"
+        };
+        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+
+        try
+        {
+            if (format == "xlsx")
+                grid.ExportToXlsx(sfd.FileName);
+            else
+                grid.ExportToPdf(sfd.FileName);
+
+            _lblDurumCubugu.Text = $"  DevExpress dışa aktarma tamamlandı: {Path.GetFileName(sfd.FileName)}";
+            XtraMessageBox.Show($"Dosya başarıyla kaydedildi:\n{sfd.FileName}", "DevExpress Dışa Aktarma", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show($"Dışa aktarma hatası: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void TumVerileriYenile()
@@ -817,6 +939,7 @@ public sealed class MainForm : XtraForm
 
         _lblAiOnerilenTip.Text = tip;
         _lblAiGuven.Text = $"Güven: %{guven:0.0}";
+        _prgAiGuven.Position = Math.Clamp((int)Math.Round(guven), 0, 100);
         _txtAiAciklama.Text = aciklama;
         _lblDurumCubugu.Text = $"  Yapay Zeka (ML.NET) önerisi hazır: {tip} (%{guven:0.0})";
     }
